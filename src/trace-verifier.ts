@@ -20,10 +20,15 @@ export interface AuditLogEntry {
  *
  * A trace is only considered admissible when it is non-empty, its steps are
  * indexed sequentially from `0`, and timestamps never move backwards.
+ * Callers should treat any `{ valid: false }` result as grounds to reject the
+ * submitted evidence rather than attempt partial replay.
  */
 export class AgentExecutionTraceVerifier {
   /**
    * Checks that a trace is well-formed and internally consistent.
+   *
+   * Validation is linear in the number of entries and stops at the first
+   * violation, so the returned `error` always points to the earliest problem.
    *
    * @param entries Ordered audit log entries submitted by the challenged agent.
    * @returns `{ valid: true }` when the trace passes all checks, otherwise
