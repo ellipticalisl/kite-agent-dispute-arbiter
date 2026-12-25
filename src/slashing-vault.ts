@@ -6,6 +6,12 @@ import { type Hex, isHex } from 'viem';
  * All values are expressed in basis points (bps), where `10000` equals 100%.
  * `challengerRewardPercentageBps` and `protocolFeePercentageBps` are shares of
  * the *slashed* amount (not of the initial stake) and must sum to `10000`.
+ *
+ * Note that `faultSlashingPercentageBps` is validated only for its effect at
+ * calculation time: values above `10000` would slash more than the stake and
+ * are rejected by {@link SlashingVaultCalculator.calculateSlashing} only in
+ * the sense that the remaining collateral would underflow, so callers should
+ * keep it within `0..10000`.
  */
 export interface SlashingPolicy {
   /** Portion of the agent's stake to slash, in bps: `5000` = 50%, `10000` = 100%. */
@@ -22,6 +28,10 @@ export interface SlashingPolicy {
  * Invariants:
  * - `challengerRewardWei + burnedOrVaultFeeWei === totalSlashedWei`
  * - `totalSlashedWei + collateralRemainingWei === initialStakeWei`
+ *
+ * The second invariant holds because `burnedOrVaultFeeWei` is derived as the
+ * remainder of `totalSlashedWei` after the challenger reward, so no wei is ever
+ * created or lost to rounding.
  */
 export interface SlashingExecutionResult {
   /** Total amount removed from the agent's stake. */
@@ -52,6 +62,12 @@ export const DEFAULT_SLASHING_POLICY: SlashingPolicy = {
  * policy and stake it always produces the same result, so off-chain arbiters and
  * on-chain settlement can agree on payouts without re-deriving the math.
  *
+ * All arithmetic is performed on `bigint` wei values using integer division, so
+ * results are truncated toward zero and sub-wei dust is never created. The
+ * challenger reward is computed from the already-truncated slashed total and the
+ * protocol fee is the remainder, which guarantees the returned amounts always
+ * sum back to the initial stake.
+ *
  * @example
  * ```ts
  * const calculator = new SlashingVaultCalculator();
@@ -60,6 +76,21 @@ export const DEFAULT_SLASHING_POLICY: SlashingPolicy = {
  * // result.challengerRewardWei === 800_000_000_000_000_000n
  * // result.burnedOrVaultFeeWei === 200_000_000_000_000_000n
  * // result.collateralRemainingWei === 0n
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Partial slash: 50% of the stake, 80/20 split of the slashed amount.
+ * const partial = new SlashingVaultCalculator({
+ *   faultSlashingPercentageBps: 5000,
+ *   challengerRewardPercentageBps: 8000,
+ *   protocolFeePercentageBps: 2000,
+ * });
+ * const result = partial.calculateSlashing(1_000n);
+ * // result.totalSlashedWei === 500n
+ * // result.challengerRewardWei === 400n
+ * // result.burnedOrVaultFeeWei === 100n
+ * // result.collateralRemainingWei === 500n
  * ```
  */
 export class SlashingVaultCalculator {
