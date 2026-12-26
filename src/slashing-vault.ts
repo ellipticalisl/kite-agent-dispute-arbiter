@@ -100,9 +100,21 @@ export class SlashingVaultCalculator {
    * @param policy Slashing policy to apply. Defaults to {@link DEFAULT_SLASHING_POLICY}.
    * @throws Error if `challengerRewardPercentageBps + protocolFeePercentageBps !== 10000`,
    *         which would otherwise leak or over-allocate slashed funds.
+   * @throws Error if any basis point parameter is negative or exceeds `10000`.
    */
   constructor(policy: SlashingPolicy = DEFAULT_SLASHING_POLICY) {
-    if (policy.challengerRewardPercentageBps + policy.protocolFeePercentageBps !== 10000) {
+    const { faultSlashingPercentageBps, challengerRewardPercentageBps, protocolFeePercentageBps } = policy;
+
+    if (faultSlashingPercentageBps < 0 || faultSlashingPercentageBps > 10000) {
+      throw new Error('Fault slashing percentage must be between 0 and 10000 basis points');
+    }
+    if (challengerRewardPercentageBps < 0 || challengerRewardPercentageBps > 10000) {
+      throw new Error('Challenger reward percentage must be between 0 and 10000 basis points');
+    }
+    if (protocolFeePercentageBps < 0 || protocolFeePercentageBps > 10000) {
+      throw new Error('Protocol fee percentage must be between 0 and 10000 basis points');
+    }
+    if (challengerRewardPercentageBps + protocolFeePercentageBps !== 10000) {
       throw new Error('Challenger reward and protocol fee must sum to 10000 basis points');
     }
     this.policy = policy;
