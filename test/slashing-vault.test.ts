@@ -33,4 +33,29 @@ describe('SlashingVaultCalculator', () => {
     const calculator = new SlashingVaultCalculator();
     expect(() => calculator.calculateSlashing(0n)).toThrow('Initial stake must be strictly positive');
   });
+
+  it('rejects a negative stake as non-positive', () => {
+    const calculator = new SlashingVaultCalculator();
+    expect(() => calculator.calculateSlashing(-1n)).toThrow('Initial stake must be strictly positive');
+  });
+
+  it('exposes a default policy whose reward split sums to 100% of slashed stake', () => {
+    expect(DEFAULT_SLASHING_POLICY.faultSlashingPercentageBps).toBeGreaterThan(0);
+    expect(DEFAULT_SLASHING_POLICY.faultSlashingPercentageBps).toBeLessThanOrEqual(10_000);
+    expect(
+      DEFAULT_SLASHING_POLICY.challengerRewardPercentageBps +
+        DEFAULT_SLASHING_POLICY.protocolFeePercentageBps,
+    ).toBe(10_000);
+  });
+
+  it('throws when reward and protocol fee splits do not sum to 100%', () => {
+    expect(
+      () =>
+        new SlashingVaultCalculator({
+          faultSlashingPercentageBps: 5000,
+          challengerRewardPercentageBps: 8000,
+          protocolFeePercentageBps: 1000,
+        }),
+    ).toThrow();
+  });
 });
