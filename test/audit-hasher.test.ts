@@ -26,6 +26,14 @@ describe('AuditTrailHasher', () => {
     expect(hash1.startsWith('0x')).toBe(true);
   });
 
+  it('produces different hashes when step order is swapped', () => {
+    const forward = AuditTrailHasher.computeChainedHash([step0, step1]);
+    const reversed = AuditTrailHasher.computeChainedHash([step1, step0]);
+    expect(forward).not.toBe(reversed);
+    expect(forward).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(reversed).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+
   it('verifies step inclusion inside verified trace', () => {
     const all = [step0, step1];
     const chained = AuditTrailHasher.computeChainedHash(all);
