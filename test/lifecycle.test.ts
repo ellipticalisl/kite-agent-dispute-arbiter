@@ -47,4 +47,21 @@ describe('ChallengeLifecycleManager', () => {
     const expired = manager.advanceStatus(disputeId, 'PROPOSED', now + 3601 * 1000);
     expect(expired.status).toBe('EXPIRED');
   });
+
+  it('does not expire a session at the exact expiry boundary', () => {
+    const manager = new ChallengeLifecycleManager();
+    const now = 1_000_000;
+
+    manager.registerSession({
+      disputeId,
+      agentAddress: agent,
+      challengerAddress: challenger,
+      stakeAmountWei: 1000n,
+      startTime: now,
+      durationSeconds: 3600,
+    });
+
+    const atBoundary = manager.advanceStatus(disputeId, 'PROPOSED', now + 3600 * 1000);
+    expect(atBoundary.status).toBe('PROPOSED');
+  });
 });
