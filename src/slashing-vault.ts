@@ -55,6 +55,19 @@ export const DEFAULT_SLASHING_POLICY: SlashingPolicy = {
 };
 
 /**
+ * Validate that a basis point value lies within the inclusive `0..10000` range.
+ *
+ * @param value The basis point value to validate.
+ * @param label Human-readable parameter name used in the error message.
+ * @throws Error if `value` is below `0` or above `10000`.
+ */
+function assertValidBps(value: number, label: string): void {
+  if (value < 0 || value > 10000) {
+    throw new Error(`${label} must be between 0 and 10000 basis points`);
+  }
+}
+
+/**
  * SlashingVaultCalculator
  * Computes deterministic penalty disbursements and challenger rewards for adjudicated disputes.
  *
@@ -105,15 +118,9 @@ export class SlashingVaultCalculator {
   constructor(policy: SlashingPolicy = DEFAULT_SLASHING_POLICY) {
     const { faultSlashingPercentageBps, challengerRewardPercentageBps, protocolFeePercentageBps } = policy;
 
-    if (faultSlashingPercentageBps < 0 || faultSlashingPercentageBps > 10000) {
-      throw new Error('Fault slashing percentage must be between 0 and 10000 basis points');
-    }
-    if (challengerRewardPercentageBps < 0 || challengerRewardPercentageBps > 10000) {
-      throw new Error('Challenger reward percentage must be between 0 and 10000 basis points');
-    }
-    if (protocolFeePercentageBps < 0 || protocolFeePercentageBps > 10000) {
-      throw new Error('Protocol fee percentage must be between 0 and 10000 basis points');
-    }
+    assertValidBps(faultSlashingPercentageBps, 'Fault slashing percentage');
+    assertValidBps(challengerRewardPercentageBps, 'Challenger reward percentage');
+    assertValidBps(protocolFeePercentageBps, 'Protocol fee percentage');
     if (challengerRewardPercentageBps + protocolFeePercentageBps !== 10000) {
       throw new Error('Challenger reward and protocol fee must sum to 10000 basis points');
     }
@@ -128,26 +135,4 @@ export class SlashingVaultCalculator {
    * already-truncated slashed total, and the protocol fee is the remainder, which
    * guarantees the returned amounts always sum back to the initial stake.
    *
-   * @param initialStakeWei The agent's staked collateral in wei. Must be strictly positive.
-   * @returns The slashing breakdown: total slashed, challenger reward, protocol fee,
-   *          and remaining collateral.
-   * @throws Error if `initialStakeWei <= 0n`.
-   */
-  public calculateSlashing(initialStakeWei: bigint): SlashingExecutionResult {
-    if (initialStakeWei <= 0n) {
-      throw new Error('Initial stake must be strictly positive');
-    }
-
-    const totalSlashedWei = (initialStakeWei * BigInt(this.policy.faultSlashingPercentageBps)) / 10000n;
-    const challengerRewardWei = (totalSlashedWei * BigInt(this.policy.challengerRewardPercentageBps)) / 10000n;
-    const burnedOrVaultFeeWei = totalSlashedWei - challengerRewardWei;
-    const collateralRemainingWei = initialStakeWei - totalSlashedWei;
-
-    return {
-      totalSlashedWei,
-      challengerRewardWei,
-      burnedOrVaultFeeWei,
-      collateralRemainingWei,
-    };
-  }
-}
+   * @param initialStakeWei The agent's staked collateral in wei. Must
